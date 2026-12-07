@@ -4,6 +4,8 @@ services:
     runtime: docker
     plan: free
     rootDir: backend
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
     healthCheckPath: /health
     envVars:
       - key: OPENAI_API_KEY
