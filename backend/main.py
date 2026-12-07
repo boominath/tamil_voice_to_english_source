@@ -1,4 +1,5 @@
 import os
+from functools import lru_cache
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
@@ -17,7 +18,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+@lru_cache(maxsize=1)
+def get_openai_client() -> OpenAI:
+    api_key = os.environ.get("OPENAI_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Server AI key is not configured.")
+    return OpenAI(api_key=api_key)
 
 class TranslationRequest(BaseModel):
     text: str = Field(min_length=1, max_length=6000)
@@ -37,8 +43,7 @@ def health():
 
 @app.post("/translate", response_model=TranslationResponse)
 def translate(request: TranslationRequest):
-    if not os.environ.get("OPENAI_API_KEY"):
-        raise HTTPException(status_code=503, detail="Server AI key is not configured.")
+    client = get_openai_client()
     try:
         response = client.responses.create(
             model=os.environ.get("OPENAI_MODEL", "gpt-4.1-mini"),
