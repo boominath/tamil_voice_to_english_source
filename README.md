@@ -51,7 +51,7 @@ For a physical Android phone, `127.0.0.1` refers to the phone itself, not your P
 
 ### Deploy the backend to Render
 
-Push this project to a Git provider, then create or sync a Render Blueprint from the repository root using `render.yaml`. The root `Dockerfile` builds the backend from `backend/`. Set `OPENAI_API_KEY` when prompted in Render; keep it out of the Flutter app and source code. Wait until the service is live, then verify `https://tamil-voice-to-english-api.onrender.com/health` returns `{"status":"ok"}` before using the app.
+Push this project to a Git provider, then create or sync a Render Blueprint from the repository root using `render.yaml`. The root `Dockerfile` builds the backend from `backend/`. Set `OPENAI_API_KEY` when prompted in Render; keep it out of the Flutter app and source code. Wait until the service is live, then verify `https://tamil-voice-to-english-source.onrender.com/health` returns `{"status":"ok"}` before using the app.
 
 If the service already exists, add `OPENAI_API_KEY` under **Render Dashboard → Service → Environment**, then save and redeploy. The backend can start without this key so health checks succeed, but `/translate` returns HTTP 503 until the key is configured.
 
@@ -72,8 +72,8 @@ flutter pub get
 
 ## 4. Point the app to your backend
 
-The app is currently configured to use `https://tamil-voice-to-english-api.onrender.com`.
-Before installing a new APK, verify that `https://tamil-voice-to-english-api.onrender.com/health`
+The app is currently configured to use `https://tamil-voice-to-english-source.onrender.com`.
+Before installing a new APK, verify that `https://tamil-voice-to-english-source.onrender.com/health`
 returns `{"status":"ok"}`. If you deploy the backend elsewhere, update `apiBaseUrl`
 in `lib/main.dart` to that service's HTTPS base URL before building.
 

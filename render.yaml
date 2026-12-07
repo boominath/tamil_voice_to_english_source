@@ -1,7 +1,7 @@
 
 services:
   - type: web
-    name: tamil-voice-to-english-api
+    name: tamil-voice-to-english-source
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
