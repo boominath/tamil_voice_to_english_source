@@ -51,7 +51,7 @@ For a physical Android phone, `127.0.0.1` refers to the phone itself, not your P
 
 ### Deploy the backend to Render
 
-Push this project to a Git provider, then create a Render Blueprint from the repository root using `render.yaml`. Set `OPENAI_API_KEY` when prompted in Render; keep it out of the Flutter app and source code. Wait until the service is live, then verify `https://tamil-voice-to-english-api.onrender.com/health` returns `{"status":"ok"}` before using the app.
+Push this project to a Git provider, then create or sync a Render Blueprint from the repository root using `render.yaml`. The root `Dockerfile` builds the backend from `backend/`. Set `OPENAI_API_KEY` when prompted in Render; keep it out of the Flutter app and source code. Wait until the service is live, then verify `https://tamil-voice-to-english-api.onrender.com/health` returns `{"status":"ok"}` before using the app.
 
 ## 3. Create the Flutter platform scaffolding
 

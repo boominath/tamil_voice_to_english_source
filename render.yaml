@@ -4,7 +4,6 @@ services:
     name: tamil-voice-to-english-api
     runtime: docker
     plan: free
-    rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
