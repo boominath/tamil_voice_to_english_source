@@ -1,16 +1,19 @@
 # Tamil Voice to English
 
-A Flutter Android app for speaking or typing Tamil and translating it into English. Translation runs on the phone with Google ML Kit; the app does not call the FastAPI backend or require an OpenAI API key.
+A Flutter Android app for speaking or typing Tamil and translating it into English online. The app sends text to the FastAPI backend hosted on Render, which calls Microsoft Azure Translator. The Azure key stays on the server and is never placed in the APK.
 
-## What to expect
+## Free Azure Translator setup
 
-- Tamil speech recognition (`ta_IN`), editable Tamil input, editable English output, copy, and English text-to-speech.
-- On-device Tamil-to-English translation with a neutral style. The former AI tone options are not available with this translation model.
-- The Tamil and English translation models are downloaded on the first translation (about 30 MB each) and require Wi-Fi. Once downloaded, translation works without internet.
-- Speech recognition is provided by the phone's speech service and may still need internet, depending on the device and its settings.
-- Translation is automatic and can be inaccurate; review important messages.
+Azure Translator's **F0** tier includes up to 2 million characters of standard translation per month. Tamil is supported. Azure says text translation requests are processed without being persisted; text is still sent to Microsoft to perform the translation, so do not submit information you do not want processed by a third party.
 
-ML Kit's on-device translation is intended for casual translations. See [Google Translate](https://translate.google.com/) and the [ML Kit translation terms](https://developers.google.com/ml-kit/language/translation/translation-terms) for service and attribution details. The app displays Google Translate attribution and the required translation disclaimer.
+1. In the Azure portal, create a **Translator** resource and select the **F0 (Free)** pricing tier.
+2. Copy the resource's **Key** and **Region** from its Keys and Endpoint page.
+3. In Render, open the `tamil-voice-to-english-source` service and go to **Environment**. Set:
+   - `AZURE_TRANSLATOR_KEY` to the resource key.
+   - `AZURE_TRANSLATOR_REGION` to the resource region (for example, the region shown in Azure).
+4. Save the variables and redeploy the Render service. Check that `/health` returns `{"status":"ok"}`.
+
+Do not put the Azure key in Flutter code, Git, or the APK. The app cannot translate online until the Azure resource is created and both Render variables are set.
 
 ## Requirements
 
@@ -18,7 +21,7 @@ ML Kit's on-device translation is intended for casual translations. See [Google 
 - Android Studio with Android SDK and platform tools
 - An Android phone or emulator
 
-Check the setup:
+Check Flutter:
 
 ```bash
 flutter doctor
@@ -32,10 +35,11 @@ Fetch dependencies:
 flutter pub get
 ```
 
-Run on a connected device or emulator:
+Run on an Android device:
 
 ```bash
-flutter run
+flutter devices
+flutter run -d <android-device-id>
 ```
 
 Build a release APK:
@@ -50,8 +54,12 @@ APK output:
 build/app/outputs/flutter-apk/app-release.apk
 ```
 
-Install the newly built APK on your phone. Changes to the Render backend alone do not update the Flutter app; this offline translation change requires rebuilding and reinstalling the app.
+Install the newly built APK on your phone. This version uses the online Render backend; deploying the backend does not update an already-installed APK, and rebuilding the APK does not configure the Azure key.
 
-## Backend
+## Data and limitations
 
-The `backend/` FastAPI service and `render.yaml` remain in the repository for existing deployments, but the Flutter app no longer uses them for translation. You do not need to configure `OPENAI_API_KEY` for the app. Do not put API keys in the Flutter app or APK.
+- Internet is required for translation. Tamil text is sent to Render and then Microsoft Translator.
+- Speech recognition is provided by the phone's speech service and may also use internet.
+- The F0 free tier has a monthly character quota; check [Azure Translator pricing](https://azure.microsoft.com/en-us/pricing/details/translator/) and [service limits](https://learn.microsoft.com/en-us/azure/ai-services/translator/service-limits).
+- See Microsoft's [Translator data privacy information](https://learn.microsoft.com/en-us/azure/ai-services/translator/data-privacy-security).
+- Translation may be inaccurate; review important messages.

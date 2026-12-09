@@ -1,7 +1,7 @@
 name: tamil_voice_to_english
-description: Translate Tamil speech and text into English offline on device.
+description: Translate Tamil speech and text into English online.
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -13,8 +13,7 @@ dependencies:
   speech_to_text: ^7.0.0
   flutter_tts: ^4.2.0
   material_ui: ^1.12.0
-  google_mlkit_translation: ^1.0.3
-
+  http: ^1.6.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
