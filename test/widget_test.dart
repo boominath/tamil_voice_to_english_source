@@ -16,5 +16,6 @@ void main() {
 
     expect(find.text('Tamil Voice to English'), findsOneWidget);
     expect(find.text('Speak naturally in Tamil'), findsOneWidget);
+    expect(find.text('Translate with Google'), findsOneWidget);
   });
 }

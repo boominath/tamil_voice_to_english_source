@@ -1,8 +1,7 @@
-import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:http/http.dart' as http;
+import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 void main() => runApp(const TamilVoiceApp());
@@ -43,20 +42,20 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // Change this to your deployed HTTPS backend URL before building release APK.
-  static const String apiBaseUrl =
-      'https://tamil-voice-to-english-source.onrender.com';
-
   final _speech = stt.SpeechToText();
   final _tts = FlutterTts();
   final _tamilController = TextEditingController();
   final _englishController = TextEditingController();
+  final _modelManager = OnDeviceTranslatorModelManager();
+  final _translator = OnDeviceTranslator(
+    sourceLanguage: TranslateLanguage.tamil,
+    targetLanguage: TranslateLanguage.english,
+  );
 
   bool _speechReady = false;
   bool _listening = false;
   bool _translating = false;
   String _status = 'Tap the microphone and speak in Tamil.';
-  String _tone = 'Polite & professional';
 
   @override
   void initState() {
@@ -142,48 +141,80 @@ class _HomePageState extends State<HomePage> {
     }
     setState(() {
       _translating = true;
-      _status = 'Creating natural, grammatically correct English…';
+      _status = 'Preparing offline Tamil-to-English translation…';
     });
     try {
-      final response = await http
-          .post(
-            Uri.parse('$apiBaseUrl/translate'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'text': tamil, 'tone': _tone}),
-          )
-          .timeout(const Duration(seconds: 60));
-
-      if (response.statusCode != 200) {
-        var message =
-            'Translation service returned HTTP ${response.statusCode}. Check that the backend is running.';
-        try {
-          final error = jsonDecode(response.body);
-          if (error is Map<String, dynamic> && error['detail'] != null) {
-            message = error['detail'].toString();
-          }
-        } on FormatException {
-          // Non-JSON responses use the HTTP status message above.
-        }
-        throw Exception(message);
-      }
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic>) {
-        throw const FormatException(
-            'Translation service returned an invalid response.');
-      }
-      final data = decoded;
-      final translated = (data['translation'] ?? '').toString().trim();
+      await _ensureTranslationModels();
+      final translated = (await _translator.translateText(tamil)).trim();
       if (translated.isEmpty) {
-        throw Exception('The AI returned an empty translation.');
+        throw StateError('The translation returned no text.');
       }
       _englishController.text = translated;
-      setState(() => _status = 'Translation completed.');
+      if (mounted) setState(() => _status = 'Translation completed offline.');
     } catch (e) {
-      setState(() => _status = 'Could not translate. Please try again.');
-      _showMessage(e.toString().replaceFirst('Exception: ', ''));
+      final message = e.toString().replaceFirst('Exception: ', '');
+      if (mounted) {
+        setState(() => _status = 'Could not translate: $message');
+        _showMessage(message);
+      }
     } finally {
       if (mounted) setState(() => _translating = false);
     }
+  }
+
+  Future<void> _ensureTranslationModels() async {
+    const languages = [
+      (language: TranslateLanguage.tamil, name: 'Tamil'),
+      (language: TranslateLanguage.english, name: 'English'),
+    ];
+
+    for (final item in languages) {
+      if (await _modelManager.isModelDownloaded(item.language.bcpCode)) {
+        continue;
+      }
+      if (mounted) {
+        setState(() {
+          _status =
+              'Downloading the ${item.name} model over Wi-Fi (first use only)…';
+        });
+      }
+      final downloaded = await _modelManager.downloadModel(
+        item.language.bcpCode,
+        isWifiRequired: true,
+      );
+      if (!downloaded) {
+        throw StateError(
+          'Could not download the ${item.name} model. Connect to Wi-Fi and try again.',
+        );
+      }
+    }
+  }
+
+  void _showTranslationDisclaimer() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('About offline translation'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'Translation is powered by Google Translate and runs on this '
+            'device after its language models are downloaded. The first '
+            'download requires Wi-Fi.\n\n'
+            'THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE '
+            'DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR '
+            'IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND '
+            'ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A '
+            'PARTICULAR PURPOSE AND NONINFRINGEMENT.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _speakEnglish() async {
@@ -209,6 +240,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _speech.stop();
     _tts.stop();
+    _translator.close();
     _tamilController.dispose();
     _englishController.dispose();
     super.dispose();
@@ -250,7 +282,7 @@ class _HomePageState extends State<HomePage> {
                           fontWeight: FontWeight.bold)),
                   SizedBox(height: 6),
                   Text(
-                      'Get clear, polite and grammatically correct English in seconds.',
+                      'Translate Tamil into English on your device. No AI key or paid server needed.',
                       style: TextStyle(color: Colors.white70, height: 1.4)),
                 ],
               ),
@@ -296,28 +328,7 @@ class _HomePageState extends State<HomePage> {
             Text(_status,
                 style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
             const SizedBox(height: 20),
-            _sectionTitle('2. English style', 'Choose your tone'),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              initialValue: _tone,
-              decoration: const InputDecoration(
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 14, vertical: 4)),
-              items: const [
-                DropdownMenuItem(
-                    value: 'Polite & professional',
-                    child: Text('Polite & professional')),
-                DropdownMenuItem(
-                    value: 'Simple & natural', child: Text('Simple & natural')),
-                DropdownMenuItem(
-                    value: 'Formal business English',
-                    child: Text('Formal business English')),
-                DropdownMenuItem(
-                    value: 'Friendly & casual',
-                    child: Text('Friendly & casual')),
-              ],
-              onChanged: (value) => setState(() => _tone = value ?? _tone),
-            ),
+            _sectionTitle('2. Offline translation', 'Tamil → English'),
             const SizedBox(height: 14),
             FilledButton.icon(
               onPressed: _translating ? null : _translate,
@@ -328,8 +339,8 @@ class _HomePageState extends State<HomePage> {
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.auto_awesome),
-              label: Text(
-                  _translating ? 'Translating…' : 'Convert to correct English'),
+              label:
+                  Text(_translating ? 'Translating…' : 'Translate with Google'),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 backgroundColor: const Color(0xFF29213F),
@@ -344,10 +355,16 @@ class _HomePageState extends State<HomePage> {
               maxLines: 8,
               readOnly: false,
               decoration: const InputDecoration(
-                hintText:
-                    'Your corrected English translation will appear here…',
+                hintText: 'Your English translation will appear here…',
                 alignLabelWithHint: true,
                 contentPadding: EdgeInsets.all(16),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _showTranslationDisclaimer,
+                child: const Text('Powered by Google Translate'),
               ),
             ),
             const SizedBox(height: 12),
@@ -377,7 +394,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 20),
             Center(
               child: Text(
-                  'Your voice text is sent securely to your configured AI backend for translation.',
+                  'After the first Wi-Fi model download, translation works offline. Speech recognition may use your device’s speech service.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
             ),
