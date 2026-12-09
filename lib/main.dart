@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
@@ -134,6 +136,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _translate() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      const message =
+          'Offline translation is available only in the Android app.';
+      setState(() => _status = message);
+      _showMessage('Run the app on an Android phone or emulator.');
+      return;
+    }
     final tamil = _tamilController.text.trim();
     if (tamil.isEmpty) {
       _showMessage('Please speak or type something in Tamil first.');
